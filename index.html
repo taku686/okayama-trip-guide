@@ -163,6 +163,15 @@ h1{font-size:clamp(2.5rem,6.8vw,5rem);line-height:1.15}
 .hero-finish .cta{flex:none}
 .hero-ornament{display:block;width:clamp(108px,18vw,210px);min-width:0;height:auto;object-fit:contain}
 @media(max-width:360px){.hero-finish .cta{padding-inline:12px;font-size:.9rem}}
+.restaurant-add{margin:16px 0 20px;padding:12px 15px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.restaurant-add summary{color:#842a36;font-weight:700}
+.restaurant-fields{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) repeat(2,minmax(0,.64fr));gap:10px;margin:8px 0 12px}
+.restaurant-fields label{display:grid;align-content:start;gap:4px;min-width:0;font-size:.85rem;font-weight:700}
+.restaurant-fields input,.restaurant-fields select{width:100%;min-width:0;padding:7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit;font-weight:400;font-size:1rem}
+.restaurant-add form{margin-top:8px}.restaurant-add button{padding:7px 13px;border:0;border-radius:7px;background:var(--pink);color:#fff;font-weight:700}
+.restaurant-add button:hover{background:#7f2030}.restaurant-add output{display:block;margin-top:6px;color:#842a36;font-size:.86rem;overflow-wrap:anywhere}
+.place h3,.day-plan li span{overflow-wrap:anywhere}
+@media(max-width:690px){.restaurant-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.restaurant-fields label:nth-child(-n+2){grid-column:1/-1}}
 </style>
 </head>
 <body id="top">
@@ -205,6 +214,20 @@ h1{font-size:clamp(2.5rem,6.8vw,5rem);line-height:1.15}
 <p class="arrival"><strong>1月8日（金）</strong>東京から前日入り。1月9日〜11日は車で岡山を巡る予定。</p>
 <p>気になる場所を選び、行きたい日に追加してね。後から順番の変更や削除もできます。</p>
 <p id="food-note" class="note" hidden>1月9日〜11日の営業日と、パフェの提供メニューは各店舗の案内で確認してください。</p>
+<details class="restaurant-add" id="restaurant-add" hidden>
+<summary>食べログからお店を追加</summary>
+<form id="restaurant-form" aria-describedby="restaurant-help">
+<p id="restaurant-help" class="note">食べログのお店ページのURLと店名を入力。追加したお店はこのブラウザに保存されます。</p>
+<div class="restaurant-fields">
+<label>食べログのURL<input name="url" type="url" maxlength="1000" placeholder="https://tabelog.com/…" required></label>
+<label>店名<input name="name" maxlength="90" required></label>
+<label>エリア<select name="area"><option>岡山</option><option>倉敷</option><option>児島・瀬戸内</option><option>牛窓</option><option>その他</option></select></label>
+<label>ジャンル<select name="genre"><option>ごはん</option><option>カフェ・甘味</option><option>パフェ</option></select></label>
+</div>
+<button type="submit">候補に追加</button>
+<output id="restaurant-status" role="status" aria-live="polite"></output>
+</form>
+</details>
 <div class="filters" role="group" aria-label="エリアで絞り込み">
 <button class="filter active" data-area="すべて" aria-pressed="true">すべて</button><button class="filter" data-area="岡山" aria-pressed="false">岡山</button><button class="filter" data-area="倉敷" aria-pressed="false">倉敷</button><button class="filter" data-area="児島・瀬戸内" aria-pressed="false">児島・瀬戸内</button><button class="filter" data-area="牛窓" aria-pressed="false">牛窓</button><button type="button" class="filter" data-area="パフェ" data-food-filter aria-pressed="false" hidden>パフェ</button><button type="button" class="filter" data-area="ごはん" data-food-filter aria-pressed="false" hidden>ごはん</button><button type="button" class="filter" data-area="カフェ・甘味" data-food-filter aria-pressed="false" hidden>カフェ・甘味</button><button type="button" class="filter" data-area="屋内" aria-pressed="false">屋内</button>
 </div>
@@ -214,7 +237,7 @@ h1{font-size:clamp(2.5rem,6.8vw,5rem);line-height:1.15}
 <p class="note">場所を2つ以上追加すると、順番に沿った移動時間の目安が表示されます。車を基本に近距離では徒歩も比較します。渋滞・駐車・待ち時間は含まれません。予定はこのブラウザに保存されます。ホテルも予定に追加できます。時間は施設付近の代表地点から計算します。</p>
 <div class="transfer" aria-labelledby="transfer-title">
 <strong id="transfer-title">別のパソコンへ予定を引き継ぐ</strong>
-<p>予定を書き出して、ページのHTMLファイルと一緒にコピー。別のパソコンでこのページを開き、予定ファイルを選んで読み込んでね。</p>
+<p>予定と自分で追加したお店を書き出せます。別の端末でこのページを開き、予定ファイルを読み込んでください。</p>
 <div class="transfer-actions"><button type="button" id="export-plan">予定を書き出す</button><label for="import-plan">予定ファイルを選ぶ</label><input type="file" id="import-plan" accept=".json,application/json"></div>
 <p id="transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
 <div id="transfer-preview" class="transfer-preview" hidden><p id="transfer-summary"></p><p>読み込むと、このブラウザの現在の予定は選んだファイルの内容に置き換わります。</p><button id="confirm-import" type="button">この内容を読み込む</button> <button id="cancel-import" type="button">キャンセル</button></div>
@@ -378,7 +401,8 @@ function travelBetween(from, to) {
   const end = routeLocations.findIndex(location => location.ids.includes(to));
   const origin = places.find(place => place.id === from);
   const destination = places.find(place => place.id === to);
-  const map = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin.name+" 岡山県")}&destination=${encodeURIComponent(destination.name+" 岡山県")}`;
+  const mapName = place => place.genre && place.area === "その他" ? place.name : place.name + " 岡山県";
+  const map = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(mapName(origin))}&destination=${encodeURIComponent(mapName(destination))}`;
   const link = `<a href="${map}" target="_blank" rel="noopener">経路を見る ↗</a>`;
   if (start < 0 || end < 0) return `<div class="travel">所要時間は地図で確認 ${link}</div>`;
   if (start === end) return `<div class="travel">同じエリア内・徒歩で移動 ${link}</div>`;
@@ -393,18 +417,69 @@ function travelBetween(from, to) {
   return `<div class="travel">↓ ${recommendation}（目安）${link}</div>`;
 }
 const labels=["1月9日（土）","1月10日（日）","1月11日（月・祝）"];
-const key="okayama-planner-v1";
-let plan=[[],[],[]];
-let storageAvailable=true;
-try {const saved=JSON.parse(localStorage.getItem(key)); if(Array.isArray(saved)&&saved.length===3) plan=saved.map(day=>Array.isArray(day)?day.filter(id=>places.some(p=>p.id===id)):[]);} catch(e){storageAvailable=false;}
-function save(){try{localStorage.setItem(key,JSON.stringify(plan));}catch(e){storageAvailable=false;} document.querySelector("#storage-status").textContent=storageAvailable?"":"ブラウザに保存できませんでした。ページを閉じると選択内容が消えます。";}
+const key = "okayama-planner-v1";
+const builtInPlaces = [...places];
+const restaurantAreas = ["岡山","倉敷","児島・瀬戸内","牛窓","その他"];
+const restaurantGenres = ["ごはん","カフェ・甘味","パフェ"];
+const maxRestaurants = 100;
+const escapeHtml = value => String(value).replace(/[&<>"\x27]/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[char]);
+
+function tabelogRestaurantUrl(value) {
+  try {
+    const link = new URL(value);
+    if (!["http:","https:"].includes(link.protocol) || !["tabelog.com","www.tabelog.com","s.tabelog.com"].includes(link.hostname)
+      || link.username || link.password || link.port) return null;
+    const match = link.pathname.match(/^\/([a-z]+\/A\d{4}\/A\d{6}\/(\d{8}))(?:\/|$)/i);
+    return match ? {id:"tabelog-" + match[2],url:"https://tabelog.com/" + match[1] + "/"} : null;
+  } catch { return null; }
+}
+const builtInTabelogIds = new Set(builtInPlaces.map(place => tabelogRestaurantUrl(place.url)?.id).filter(Boolean));
+
+function readRestaurant(record) {
+  if (!record || typeof record.name !== "string" || typeof record.url !== "string"
+    || !restaurantAreas.includes(record.area) || !restaurantGenres.includes(record.genre)) return null;
+  const name = record.name.trim().replace(/\s+/g," ");
+  const location = tabelogRestaurantUrl(record.url.trim());
+  if (!name || name.length > 90 || !location || builtInTabelogIds.has(location.id)) return null;
+  return {...location,name,area:record.area,genre:record.genre,category:"食事・甘いもの",
+    foodTags:record.genre === "パフェ" ? ["パフェ","カフェ・甘味"] : [record.genre], desc:"食べログから追加した候補"};
+}
+
+let plan = [[],[],[]];
+let restaurants = [];
+let storageAvailable = true;
+function setRestaurants(items) {
+  restaurants = items;
+  places.splice(0, places.length, ...restaurants, ...builtInPlaces);
+}
+function storePlan(days, items) {
+  localStorage.setItem(key, JSON.stringify({days,restaurants:items}));
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  const savedRestaurants = Array.isArray(saved?.restaurants) ? saved.restaurants.slice(0,maxRestaurants) : [];
+  const restored = new Map();
+  for (const item of savedRestaurants) {
+    const place = readRestaurant(item);
+    if (place) restored.set(place.id,place);
+  }
+  setRestaurants([...restored.values()]);
+  const days = Array.isArray(saved) ? saved : saved?.days;
+  if (Array.isArray(days) && days.length === 3) {
+    plan = days.map(day => Array.isArray(day) ? [...new Set(day)].filter(id => places.some(place => place.id === id)) : []);
+  }
+} catch { storageAvailable = false; }
+function save(){
+  try { storePlan(plan,restaurants); storageAvailable = true; } catch { storageAvailable = false; }
+  document.querySelector("#storage-status").textContent = storageAvailable ? "" : "ブラウザに保存できませんでした。ページを閉じると選択内容が消えます。";
+}
 const transferStatus = document.querySelector("#transfer-status");
 const transferPreview = document.querySelector("#transfer-preview");
 const importInput = document.querySelector("#import-plan");
 let pendingImport = null;
 function clearImport() { pendingImport = null; transferPreview.hidden = true; importInput.value = ""; }
 document.querySelector("#export-plan").addEventListener("click", () => {
-  const data = JSON.stringify({ format: "okayama-date-plan", version: 1, days: plan }, null, 2);
+  const data = JSON.stringify({ format: "okayama-date-plan", version: 2, days: plan, restaurants }, null, 2);
   const url = URL.createObjectURL(new Blob([data], {type:"application/json"}));
   const link = document.createElement("a"); link.href = url; link.download = "okayama-date-plan.json"; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -416,20 +491,34 @@ importInput.addEventListener("change", async () => {
   if (file.size > 100000) { transferStatus.textContent = "ファイルが大きすぎます。書き出した予定ファイルを選んでください。"; importInput.value=""; return; }
   try {
     const data = JSON.parse(await file.text());
-    if (!data || data.format !== "okayama-date-plan" || data.version !== 1 || !Array.isArray(data.days) || data.days.length !== 3 || !data.days.every(day => Array.isArray(day) && day.every(id => typeof id === "string") && new Set(day).size === day.length)) throw new Error("invalid");
-    const unknown = data.days.flat().filter(id => !places.some(place => place.id === id));
-    if (unknown.length) { transferStatus.textContent = "このページにない場所が含まれています。書き出し元と同じ最新版のページを使ってください。"; importInput.value=""; return; }
-    pendingImport = data.days.map(day => [...day]);
-    document.querySelector("#transfer-summary").textContent = pendingImport.map((day, i) => labels[i] + "：" + (day.map(id => places.find(place => place.id === id).name).join(" → ") || "予定なし")).join("\n");
+    if (!data || data.format !== "okayama-date-plan" || ![1,2].includes(data.version)
+      || !Array.isArray(data.days) || data.days.length !== 3
+      || !data.days.every(day => Array.isArray(day) && day.every(id => typeof id === "string") && new Set(day).size === day.length)) throw new Error("invalid");
+    const importedRestaurants = new Map(restaurants.map(place => [place.id,place]));
+    if (data.version === 2) {
+      if (!Array.isArray(data.restaurants) || data.restaurants.length > maxRestaurants) throw new Error("invalid");
+      for (const item of data.restaurants) {
+        const restaurant = readRestaurant(item);
+        if (!restaurant) throw new Error("invalid");
+        importedRestaurants.set(restaurant.id,restaurant);
+      }
+    }
+    if (importedRestaurants.size > maxRestaurants) { transferStatus.textContent = "追加できる食べログのお店は100件までです。"; importInput.value=""; return; }
+    const names = new Map([...builtInPlaces,...importedRestaurants.values()].map(place => [place.id,place.name]));
+    if (data.days.flat().some(id => !names.has(id))) { transferStatus.textContent = "このページにない場所が含まれています。書き出し元と同じ最新版のページを使ってください。"; importInput.value=""; return; }
+    pendingImport = {days:data.days,restaurants:[...importedRestaurants.values()]};
+    const preview = data.days.map((day, i) => labels[i] + "：" + (day.map(id => names.get(id)).join(" → ") || "予定なし"));
+    if (data.version === 2 && data.restaurants.length) preview.push("食べログのお店：" + data.restaurants.length + "件");
+    document.querySelector("#transfer-summary").textContent = preview.join("\n");
     document.querySelector("#transfer-summary").style.whiteSpace = "pre-line";
     transferPreview.hidden = false;
   } catch (error) { transferStatus.textContent = "読み込めませんでした。このページから書き出した予定ファイルを選んでください。"; importInput.value=""; }
 });
 document.querySelector("#confirm-import").addEventListener("click", () => {
   if (!pendingImport) return;
-  try { localStorage.setItem(key, JSON.stringify(pendingImport)); }
+  try { storePlan(pendingImport.days,pendingImport.restaurants); }
   catch (error) { transferStatus.textContent = "保存できませんでした。現在の予定は変更していません。"; return; }
-  plan = pendingImport; storageAvailable = true; clearImport(); renderDays();
+  plan = pendingImport.days; setRestaurants(pendingImport.restaurants); storageAvailable = true; clearImport(); renderDays();
   document.querySelector("#storage-status").textContent = "";
   transferStatus.textContent = "予定を読み込みました。";
 });
@@ -445,7 +534,8 @@ hayashi: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QBARXhpZgAATU0AKgA
 function photoFor(place) {
   if (!photos[place.id]) {
     if (!place.foodTags) return "";
-    return `<span class="place-sign sign-food" role="img" aria-label="${place.name}の案内用イメージ"><span class="sign-badge">案内用</span><span class="sign-name">${place.name}</span></span>`;
+    const name = escapeHtml(place.name);
+    return `<span class="place-sign sign-food" role="img" aria-label="${name}の案内用イメージ"><span class="sign-badge">案内用</span><span class="sign-name">${name}</span></span>`;
   }
   const label = place.id === "pottery" ? "岡山城の外観" : place.id === "boat" ? "倉敷川を行く舟" : place.name;
   return `<img class="place-photo" src="${photos[place.id]}" alt="${label}" loading="lazy">`;
@@ -461,10 +551,11 @@ function renderPlaces(area = "すべて") {
   });
   const cards = candidates.map(place => {
     const tags = [place.area, ...(place.foodTags ?? [])].join(" ・ ");
-    const linkText = foodView ? "お店の情報" : "施設・観光情報";
-    return `<article class="place">${photoFor(place)}<small>${tags}</small><h3>${place.name}</h3><p>${place.desc}</p>
+    const name = escapeHtml(place.name);
+    const linkText = place.genre ? "食べログで見る" : foodView ? "お店の情報" : "施設・観光情報";
+    return `<article class="place">${photoFor(place)}<small>${tags}</small><h3>${name}</h3><p>${place.desc}</p>
       <a href="${place.url}" target="_blank" rel="noopener">${linkText} ↗</a>
-      <div class="add-row"><select aria-label="${place.name}を追加する日">
+      <div class="add-row"><select aria-label="${name}を追加する日">
       <option value="0">1月9日</option><option value="1">1月10日</option><option value="2">1月11日</option>
       </select><button type="button" data-add="${place.id}">追加</button></div></article>`;
   });
@@ -472,7 +563,7 @@ function renderPlaces(area = "すべて") {
 }
 function renderDays(){
 if (plan.some(day => day.length > 1)) loadRoutes();
-document.querySelector("#days").innerHTML=labels.map((label,day)=>`<section class="day-plan" id="day${day+1}"><h3>${label}</h3>${plan[day].length?'<ol>'+plan[day].map((id,index)=>`${index ? travelBetween(plan[day][index-1],id) : ""}<li><span>${places.find(p=>p.id===id).name}</span><button type="button" data-action="up" data-day="${day}" data-index="${index}" aria-label="${places.find(p=>p.id===id).name}を上へ" ${index===0?"disabled":""}>↑</button><button type="button" data-action="down" data-day="${day}" data-index="${index}" aria-label="${places.find(p=>p.id===id).name}を下へ" ${index===plan[day].length-1?"disabled":""}>↓</button><button type="button" data-action="remove" data-day="${day}" data-index="${index}" aria-label="${places.find(p=>p.id===id).name}を削除">削除</button></li>`).join("")+'</ol>':'<p class="empty">まだ予定はありません</p>'}</section>`).join("");
+document.querySelector("#days").innerHTML=labels.map((label,day)=>`<section class="day-plan" id="day${day+1}"><h3>${label}</h3>${plan[day].length?'<ol>'+plan[day].map((id,index)=>`${index ? travelBetween(plan[day][index-1],id) : ""}<li><span>${escapeHtml(places.find(p=>p.id===id).name)}</span><button type="button" data-action="up" data-day="${day}" data-index="${index}" aria-label="${escapeHtml(places.find(p=>p.id===id).name)}を上へ" ${index===0?"disabled":""}>↑</button><button type="button" data-action="down" data-day="${day}" data-index="${index}" aria-label="${escapeHtml(places.find(p=>p.id===id).name)}を下へ" ${index===plan[day].length-1?"disabled":""}>↓</button><button type="button" data-action="remove" data-day="${day}" data-index="${index}" aria-label="${escapeHtml(places.find(p=>p.id===id).name)}を削除">削除</button></li>`).join("")+'</ol>':'<p class="empty">まだ予定はありません</p>'}</section>`).join("");
 }
 document.querySelector(".filters").addEventListener("click",e=>{const button=e.target.closest("button");if(!button)return;document.querySelectorAll(".filter").forEach(b=>{b.classList.toggle("active",b===button);b.setAttribute("aria-pressed",String(b===button));});renderPlaces(button.dataset.area);});
 document.addEventListener("click",e=>{const button=e.target.closest("[data-add]");if(!button)return;const day=Number(button.parentElement.querySelector("select").value);if(!plan[day].includes(button.dataset.add))plan[day].push(button.dataset.add);renderDays();save();button.textContent=storageAvailable?"追加済み":"保存不可";setTimeout(()=>{button.textContent="追加";},2200);document.querySelector("#storage-status").textContent=(storageAvailable?"追加しました。同じ日に同じ場所は1回追加できます。":"保存できませんでした。ページを閉じると選択内容が消えます。");});
@@ -507,6 +598,28 @@ if (view === "food") {
   document.querySelector('.filter[data-area="屋内"]').hidden = true;
   for (const filter of document.querySelectorAll("[data-food-filter]")) filter.hidden = false;
 }
+document.querySelector("#restaurant-add").hidden = view !== "food";
+document.querySelector("#restaurant-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.querySelector("#restaurant-status");
+  const input = Object.fromEntries(new FormData(form));
+  const location = tabelogRestaurantUrl(input.url.trim());
+  if (!location) { status.textContent = "食べログの個別のお店ページのURLを入力してください。"; return; }
+  if (builtInTabelogIds.has(location.id) || restaurants.some(place => place.id === location.id)) {
+    status.textContent = "この食べログのお店はすでに候補にあります。"; return;
+  }
+  const restaurant = readRestaurant(input);
+  if (!restaurant) { status.textContent = "店名と分類を確認してください。"; return; }
+  if (restaurants.length >= maxRestaurants) { status.textContent = "追加できる食べログのお店は100件までです。"; return; }
+  const next = [restaurant,...restaurants];
+  try { storePlan(plan,next); } catch { status.textContent = "お店を保存できませんでした。"; return; }
+  storageAvailable = true;
+  setRestaurants(next);
+  form.reset();
+  document.querySelector('.filter[data-area="すべて"]').click();
+  status.textContent = restaurant.name + "を候補に追加しました。";
+});
 if (view === "places" || view === "food") renderPlaces();
 renderDays();if(!storageAvailable)document.querySelector("#storage-status").textContent="ブラウザの保存機能を利用できません。";
 </script></body>
