@@ -172,6 +172,11 @@ h1{font-size:clamp(2.5rem,6.8vw,5rem);line-height:1.15}
 .restaurant-add button:hover{background:#7f2030}.restaurant-add output{display:block;margin-top:6px;color:#842a36;font-size:.86rem;overflow-wrap:anywhere}
 .place h3,.day-plan li span{overflow-wrap:anywhere}
 @media(max-width:690px){.restaurant-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.restaurant-fields label:nth-child(-n+2){grid-column:1/-1}}
+#share-plan{background:var(--pink);border-color:var(--pink);color:#fff}
+#share-plan:hover{background:#7f2030}
+.share-link{display:grid;gap:4px;margin:10px 0;color:#842a36;font-size:.88rem;font-weight:700}
+.share-link input{width:100%;min-width:0;padding:7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit;font-weight:400;font-size:1rem}
+#transfer-summary{white-space:pre-line;overflow-wrap:anywhere}
 </style>
 </head>
 <body id="top">
@@ -236,11 +241,13 @@ h1{font-size:clamp(2.5rem,6.8vw,5rem);line-height:1.15}
 <div id="schedule-section"><div id="schedule" class="section-title plan-heading"><h2>ふたりの予定</h2></div>
 <p class="note">場所を2つ以上追加すると、順番に沿った移動時間の目安が表示されます。車を基本に近距離では徒歩も比較します。渋滞・駐車・待ち時間は含まれません。予定はこのブラウザに保存されます。ホテルも予定に追加できます。時間は施設付近の代表地点から計算します。</p>
 <div class="transfer" aria-labelledby="transfer-title">
-<strong id="transfer-title">別のパソコンへ予定を引き継ぐ</strong>
-<p>予定と自分で追加したお店を書き出せます。別の端末でこのページを開き、予定ファイルを読み込んでください。</p>
-<div class="transfer-actions"><button type="button" id="export-plan">予定を書き出す</button><label for="import-plan">予定ファイルを選ぶ</label><input type="file" id="import-plan" accept=".json,application/json"></div>
+<strong id="transfer-title">ふたりの予定を共有</strong>
+<p>共有リンクを送ると、相手は予定を確認してから読み込めます。自分の別端末に移すときは、予定ファイルも使えます。</p>
+<div class="transfer-actions"><button type="button" id="share-plan">共有リンクを作る</button><button type="button" id="export-plan">予定を書き出す</button><label for="import-plan">予定ファイルを選ぶ</label><input type="file" id="import-plan" accept=".json,application/json"></div>
+<label class="share-link" id="share-link" hidden>共有リンク
+<input id="share-url" type="text" readonly spellcheck="false" inputmode="url"></label>
 <p id="transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
-<div id="transfer-preview" class="transfer-preview" hidden><p id="transfer-summary"></p><p>読み込むと、このブラウザの現在の予定は選んだファイルの内容に置き換わります。</p><button id="confirm-import" type="button">この内容を読み込む</button> <button id="cancel-import" type="button">キャンセル</button></div>
+<div id="transfer-preview" class="transfer-preview" hidden><p id="transfer-summary"></p><p>読み込むと、このブラウザの現在の予定が表示した内容に置き換わります。</p><button id="confirm-import" type="button">この内容を読み込む</button> <button id="cancel-import" type="button">キャンセル</button></div>
 </div><div id="days" class="days"></div>
 <p id="storage-status" class="note" role="status"></p></div>
 </section>
@@ -477,43 +484,112 @@ const transferStatus = document.querySelector("#transfer-status");
 const transferPreview = document.querySelector("#transfer-preview");
 const importInput = document.querySelector("#import-plan");
 let pendingImport = null;
-function clearImport() { pendingImport = null; transferPreview.hidden = true; importInput.value = ""; }
+const maxShareLength = 8000;
+const sharePrefix = "#plan=";
+function planData(items) {
+  return {format:"okayama-date-plan",version:2,days:plan,restaurants:items.map(({url,name,area,genre})=>({url,name,area,genre}))};
+}
+function clearImport() {
+  pendingImport = null;
+  transferPreview.hidden = true;
+  importInput.value = "";
+  if (location.hash.startsWith(sharePrefix)) {
+    const url = new URL(location.href);
+    url.hash = "";
+    history.replaceState(null,"",url);
+  }
+}
+function previewPlan(data) {
+  if (!data || data.format !== "okayama-date-plan" || ![1,2].includes(data.version)
+    || !Array.isArray(data.days) || data.days.length !== 3
+    || !data.days.every(day => Array.isArray(day) && day.every(id => typeof id === "string") && new Set(day).size === day.length)) throw new Error("invalid");
+  const received = data.version === 2 ? data.restaurants : [];
+  if (!Array.isArray(received) || received.length > maxRestaurants) throw new Error("invalid");
+  const importedRestaurants = new Map(restaurants.map(place => [place.id,place]));
+  for (const item of received) {
+    const restaurant = readRestaurant(item);
+    if (!restaurant) throw new Error("invalid");
+    importedRestaurants.set(restaurant.id,restaurant);
+  }
+  if (importedRestaurants.size > maxRestaurants) throw new Error("restaurantLimit");
+  const names = new Map([...builtInPlaces,...importedRestaurants.values()].map(place => [place.id,place.name]));
+  if (data.days.flat().some(id => !names.has(id))) throw new Error("unknownPlaces");
+  const preview = data.days.map((day,i) => labels[i] + "：" + (day.map(id=>names.get(id)).join(" → ") || "予定なし"));
+  if (received.length) preview.push("食べログのお店：" + received.length + "件");
+  pendingImport = {days:data.days,restaurants:[...importedRestaurants.values()]};
+  document.querySelector("#transfer-summary").textContent = preview.join("\n");
+  transferPreview.hidden = false;
+}
+function transferError(error, fallback) {
+  const messages = new Map([
+    ["restaurantLimit","追加できる食べログのお店は100件までです。"],
+    ["unknownPlaces","このページにない場所が含まれています。最新版のページを開いてください。"],
+  ]);
+  transferStatus.textContent = messages.get(error.message) ?? fallback;
+}
+document.querySelector("#share-plan").addEventListener("click", async () => {
+  const selected = new Set(plan.flat());
+  const data = planData(restaurants.filter(place => selected.has(place.id)));
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  const encoded = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(""))
+    .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  if (encoded.length > maxShareLength) {
+    document.querySelector("#share-link").hidden = true;
+    transferStatus.textContent = "予定が長いため、予定ファイルを書き出して共有してください。";
+    return;
+  }
+  const url = new URL("https://taku686.github.io/okayama-trip-guide/?view=schedule");
+  url.hash = "plan=" + encoded;
+  const output = document.querySelector("#share-url");
+  document.querySelector("#share-link").hidden = false;
+  output.value = url.href;
+  try {
+    await navigator.clipboard.writeText(url.href);
+    transferStatus.textContent = "共有リンクをコピーしました。相手に送ってください。";
+  } catch {
+    output.select();
+    transferStatus.textContent = "共有リンクを選択しました。コピーして相手に送ってください。";
+  }
+});
+document.querySelector("#share-url").addEventListener("focus", event => event.currentTarget.select());
 document.querySelector("#export-plan").addEventListener("click", () => {
-  const data = JSON.stringify({ format: "okayama-date-plan", version: 2, days: plan, restaurants }, null, 2);
-  const url = URL.createObjectURL(new Blob([data], {type:"application/json"}));
+  const data = JSON.stringify(planData(restaurants),null,2);
+  const url = URL.createObjectURL(new Blob([data],{type:"application/json"}));
   const link = document.createElement("a"); link.href = url; link.download = "okayama-date-plan.json"; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url),1000);
   transferStatus.textContent = "予定ファイルを書き出しました。";
 });
 importInput.addEventListener("change", async () => {
   pendingImport = null; transferPreview.hidden = true; transferStatus.textContent = "";
-  const file = importInput.files[0]; if (!file) return;
-  if (file.size > 100000) { transferStatus.textContent = "ファイルが大きすぎます。書き出した予定ファイルを選んでください。"; importInput.value=""; return; }
+  const file = importInput.files[0];
+  if (!file) return;
+  if (file.size > 100000) { transferStatus.textContent = "ファイルが大きすぎます。書き出した予定ファイルを選んでください。"; importInput.value = ""; return; }
   try {
-    const data = JSON.parse(await file.text());
-    if (!data || data.format !== "okayama-date-plan" || ![1,2].includes(data.version)
-      || !Array.isArray(data.days) || data.days.length !== 3
-      || !data.days.every(day => Array.isArray(day) && day.every(id => typeof id === "string") && new Set(day).size === day.length)) throw new Error("invalid");
-    const importedRestaurants = new Map(restaurants.map(place => [place.id,place]));
-    if (data.version === 2) {
-      if (!Array.isArray(data.restaurants) || data.restaurants.length > maxRestaurants) throw new Error("invalid");
-      for (const item of data.restaurants) {
-        const restaurant = readRestaurant(item);
-        if (!restaurant) throw new Error("invalid");
-        importedRestaurants.set(restaurant.id,restaurant);
-      }
-    }
-    if (importedRestaurants.size > maxRestaurants) { transferStatus.textContent = "追加できる食べログのお店は100件までです。"; importInput.value=""; return; }
-    const names = new Map([...builtInPlaces,...importedRestaurants.values()].map(place => [place.id,place.name]));
-    if (data.days.flat().some(id => !names.has(id))) { transferStatus.textContent = "このページにない場所が含まれています。書き出し元と同じ最新版のページを使ってください。"; importInput.value=""; return; }
-    pendingImport = {days:data.days,restaurants:[...importedRestaurants.values()]};
-    const preview = data.days.map((day, i) => labels[i] + "：" + (day.map(id => names.get(id)).join(" → ") || "予定なし"));
-    if (data.version === 2 && data.restaurants.length) preview.push("食べログのお店：" + data.restaurants.length + "件");
-    document.querySelector("#transfer-summary").textContent = preview.join("\n");
-    document.querySelector("#transfer-summary").style.whiteSpace = "pre-line";
-    transferPreview.hidden = false;
-  } catch (error) { transferStatus.textContent = "読み込めませんでした。このページから書き出した予定ファイルを選んでください。"; importInput.value=""; }
+    const text = await file.text();
+    if (importInput.files[0] !== file) return;
+    previewPlan(JSON.parse(text));
+  } catch (error) {
+    if (importInput.files[0] !== file) return;
+    transferError(error,"読み込めませんでした。このページから書き出した予定ファイルを選んでください。");
+    importInput.value = "";
+  }
 });
+function checkShareLink() {
+  if (!location.hash.startsWith(sharePrefix)) return;
+  pendingImport = null; transferPreview.hidden = true; importInput.value = "";
+  const encoded = location.hash.slice(sharePrefix.length);
+  try {
+    if (encoded.length > maxShareLength || !/^[A-Za-z0-9_-]+$/.test(encoded)) throw new Error("invalid");
+    const binary = atob(encoded.replace(/-/g,"+").replace(/_/g,"/"));
+    const bytes = Uint8Array.from(binary, byte => byte.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    previewPlan(data);
+    transferStatus.textContent = "共有された予定です。内容を確認してから読み込んでください。";
+    transferPreview.scrollIntoView({block:"nearest",behavior:"instant"});
+  } catch (error) {
+    transferError(error,"共有リンクを読み取れませんでした。送り主からリンクを受け取り直してください。");
+  }
+}
 document.querySelector("#confirm-import").addEventListener("click", () => {
   if (!pendingImport) return;
   try { storePlan(pendingImport.days,pendingImport.restaurants); }
@@ -622,5 +698,9 @@ document.querySelector("#restaurant-form").addEventListener("submit", event => {
 });
 if (view === "places" || view === "food") renderPlaces();
 renderDays();if(!storageAvailable)document.querySelector("#storage-status").textContent="ブラウザの保存機能を利用できません。";
+if (view === "schedule") {
+  checkShareLink();
+  window.addEventListener("hashchange",checkShareLink);
+}
 </script></body>
 </html>
