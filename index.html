@@ -177,6 +177,12 @@ h1{font-size:clamp(2.5rem,6.8vw,5rem);line-height:1.15}
 .share-link{display:grid;gap:4px;margin:10px 0;color:#842a36;font-size:.88rem;font-weight:700}
 .share-link input{width:100%;min-width:0;padding:7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit;font-weight:400;font-size:1rem}
 #transfer-summary{white-space:pre-line;overflow-wrap:anywhere}
+.room-controls{margin:16px 0 12px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface)}
+.room-controls strong{color:#842a36}
+.room-controls p{margin:4px 0 7px;font-size:.9rem}
+.room-controls button{padding:7px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#fff;font-weight:700}
+.room-controls #start-room,.room-controls #copy-room{background:var(--pink);color:#fff;border-color:var(--pink)}
+.room-controls button:disabled{opacity:.65;cursor:wait}
 </style>
 </head>
 <body id="top">
@@ -213,6 +219,17 @@ h1{font-size:clamp(2.5rem,6.8vw,5rem);line-height:1.15}
 <a href="?view=schedule"><span aria-hidden="true">◇</span>ふたりの予定</a>
 </div>
 </section>
+<section class="room-controls" id="room-controls" aria-labelledby="room-title" hidden>
+<strong id="room-title">ふたりで共同編集</strong>
+<p id="room-hint">招待リンクを受け取った人と、同じ予定を編集できます。リンクは編集を許可したい相手にだけ送ってください。</p>
+<div class="transfer-actions">
+<button id="start-room" type="button">共同編集を始める</button>
+<button id="copy-room" type="button" hidden>招待リンクをコピー</button>
+<button id="leave-room" type="button" hidden>自分の予定に戻る</button>
+</div>
+<label class="share-link" id="room-link" hidden>招待リンク<input id="room-url" type="text" readonly spellcheck="false" inputmode="url"></label>
+<p id="room-status" role="status" aria-live="polite"></p>
+</section>
 <section id="plan" aria-labelledby="plan-title">
 <div id="place-section"><div class="section-title"><h2 id="plan-title">観光・おでかけ</h2></div>
 <p class="arrival">冬は屋外散策を短めにして、屋内の美術館やカフェを間に挟むとゆっくり過ごせます。カードの写真は実際の施設や観光地を写したものです。「案内用」の看板はイメージ画像です。</p>
@@ -242,8 +259,8 @@ h1{font-size:clamp(2.5rem,6.8vw,5rem);line-height:1.15}
 <p class="note">場所を2つ以上追加すると、順番に沿った移動時間の目安が表示されます。車を基本に近距離では徒歩も比較します。渋滞・駐車・待ち時間は含まれません。予定はこのブラウザに保存されます。ホテルも予定に追加できます。時間は施設付近の代表地点から計算します。</p>
 <div class="transfer" aria-labelledby="transfer-title">
 <strong id="transfer-title">ふたりの予定を共有</strong>
-<p>共有リンクを送ると、相手は予定を確認してから読み込めます。自分の別端末に移すときは、予定ファイルも使えます。</p>
-<div class="transfer-actions"><button type="button" id="share-plan">共有リンクを作る</button><button type="button" id="export-plan">予定を書き出す</button><label for="import-plan">予定ファイルを選ぶ</label><input type="file" id="import-plan" accept=".json,application/json"></div>
+<p>作成時点の予定を送りたいときは、コピー用リンクや予定ファイルを使えます。</p>
+<div class="transfer-actions"><button type="button" id="share-plan">コピー用リンクを作る</button><button type="button" id="export-plan">予定を書き出す</button><label for="import-plan">予定ファイルを選ぶ</label><input type="file" id="import-plan" accept=".json,application/json"></div>
 <label class="share-link" id="share-link" hidden>共有リンク
 <input id="share-url" type="text" readonly spellcheck="false" inputmode="url"></label>
 <p id="transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
@@ -642,8 +659,39 @@ if (plan.some(day => day.length > 1)) loadRoutes();
 document.querySelector("#days").innerHTML=labels.map((label,day)=>`<section class="day-plan" id="day${day+1}"><h3>${label}</h3>${plan[day].length?'<ol>'+plan[day].map((id,index)=>`${index ? travelBetween(plan[day][index-1],id) : ""}<li><span>${escapeHtml(places.find(p=>p.id===id).name)}</span><button type="button" data-action="up" data-day="${day}" data-index="${index}" aria-label="${escapeHtml(places.find(p=>p.id===id).name)}を上へ" ${index===0?"disabled":""}>↑</button><button type="button" data-action="down" data-day="${day}" data-index="${index}" aria-label="${escapeHtml(places.find(p=>p.id===id).name)}を下へ" ${index===plan[day].length-1?"disabled":""}>↓</button><button type="button" data-action="remove" data-day="${day}" data-index="${index}" aria-label="${escapeHtml(places.find(p=>p.id===id).name)}を削除">削除</button></li>`).join("")+'</ol>':'<p class="empty">まだ予定はありません</p>'}</section>`).join("");
 }
 document.querySelector(".filters").addEventListener("click",e=>{const button=e.target.closest("button");if(!button)return;document.querySelectorAll(".filter").forEach(b=>{b.classList.toggle("active",b===button);b.setAttribute("aria-pressed",String(b===button));});renderPlaces(button.dataset.area);});
-document.addEventListener("click",e=>{const button=e.target.closest("[data-add]");if(!button)return;const day=Number(button.parentElement.querySelector("select").value);if(!plan[day].includes(button.dataset.add))plan[day].push(button.dataset.add);renderDays();save();button.textContent=storageAvailable?"追加済み":"保存不可";setTimeout(()=>{button.textContent="追加";},2200);document.querySelector("#storage-status").textContent=(storageAvailable?"追加しました。同じ日に同じ場所は1回追加できます。":"保存できませんでした。ページを閉じると選択内容が消えます。");});
-document.querySelector("#days").addEventListener("click",e=>{const b=e.target.closest("[data-action]");if(!b)return;if(b.dataset.action==="retry"){routeError=false;loadRoutes();renderDays();return;}const day=Number(b.dataset.day),index=Number(b.dataset.index);if(b.dataset.action==="remove")plan[day].splice(index,1);else{const next=index+(b.dataset.action==="up"?-1:1);[plan[day][index],plan[day][next]]=[plan[day][next],plan[day][index]];}renderDays();save();});
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-add]");
+  if (!button) return;
+  const day = Number(button.parentElement.querySelector("select").value);
+  const id = button.dataset.add;
+  const changed = await changeSchedule(draft => {
+    if (draft.days[day].includes(id)) return false;
+    draft.days[day].push(id);
+    return true;
+  });
+  if (!changed) return;
+  button.textContent = storageAvailable || roomToken ? "追加済み" : "保存不可";
+  setTimeout(() => { button.textContent = "追加"; }, 2200);
+});
+document.querySelector("#days").addEventListener("click", async event => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const {action} = button.dataset;
+  if (action === "retry") { routeError = false; loadRoutes(); renderDays(); return; }
+  const day = Number(button.dataset.day), index = Number(button.dataset.index);
+  const id = plan[day][index];
+  const neighbor = plan[day][index + (action === "up" ? -1 : 1)];
+  await changeSchedule(draft => {
+    const entries = draft.days[day];
+    const current = entries.indexOf(id);
+    if (current < 0) return false;
+    if (action === "remove") { entries.splice(current,1); return true; }
+    if (!neighbor || !entries.includes(neighbor)) return false;
+    entries.splice(current,1);
+    entries.splice(entries.indexOf(neighbor) + (action === "down" ? 1 : 0),0,id);
+    return true;
+  });
+});
 const requestedView = new URLSearchParams(location.search).get("view");
 const view = ["top", "places", "food", "hotels", "schedule"].includes(requestedView) ? requestedView : "top";
 document.querySelector(".hero").hidden = view !== "top";
@@ -675,7 +723,7 @@ if (view === "food") {
   for (const filter of document.querySelectorAll("[data-food-filter]")) filter.hidden = false;
 }
 document.querySelector("#restaurant-add").hidden = view !== "food";
-document.querySelector("#restaurant-form").addEventListener("submit", event => {
+document.querySelector("#restaurant-form").addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const status = document.querySelector("#restaurant-status");
@@ -688,19 +736,179 @@ document.querySelector("#restaurant-form").addEventListener("submit", event => {
   const restaurant = readRestaurant(input);
   if (!restaurant) { status.textContent = "店名と分類を確認してください。"; return; }
   if (restaurants.length >= maxRestaurants) { status.textContent = "追加できる食べログのお店は100件までです。"; return; }
-  const next = [restaurant,...restaurants];
-  try { storePlan(plan,next); } catch { status.textContent = "お店を保存できませんでした。"; return; }
-  storageAvailable = true;
-  setRestaurants(next);
+  const changed = await changeSchedule(draft => {
+    if (draft.restaurants.some(place => place.id === restaurant.id) || draft.restaurants.length >= maxRestaurants) return false;
+    draft.restaurants.unshift(restaurant);
+    return true;
+  },{requireStorage:true});
+  if (!changed) { status.textContent = "お店を追加できませんでした。候補一覧と保存状態を確認してください。"; return; }
   form.reset();
   document.querySelector('.filter[data-area="すべて"]').click();
   status.textContent = restaurant.name + "を候補に追加しました。";
 });
 if (view === "places" || view === "food") renderPlaces();
 renderDays();if(!storageAvailable)document.querySelector("#storage-status").textContent="ブラウザの保存機能を利用できません。";
-if (view === "schedule") {
-  checkShareLink();
-  window.addEventListener("hashchange",checkShareLink);
+const roomEndpoint = "https://okayama-trip-guide-sync.sinceremango7.chatgpt.site/rooms";
+const invited = location.hash.match(/^#room=([A-Za-z0-9_-]{43})$/);
+let roomToken = invited?.[1] ?? null;
+let roomRevision = 0;
+let roomTimer = null;
+let pendingEdits = 0;
+let editQueue = Promise.resolve();
+let readingRoom = false;
+const roomPanel = document.querySelector("#room-controls");
+const roomStatus = document.querySelector("#room-status");
+const roomHint = document.querySelector("#room-hint");
+const startRoom = document.querySelector("#start-room");
+const copyRoom = document.querySelector("#copy-room");
+const leaveRoom = document.querySelector("#leave-room");
+
+function showRoomControls() {
+  roomPanel.hidden = !roomToken && view !== "schedule";
+  copyRoom.hidden = !roomToken;
+  leaveRoom.hidden = !roomToken;
+  startRoom.hidden = !!roomToken;
+  if (!roomToken) return;
+  roomHint.textContent = "このリンクを持つ相手と、自動で同じ予定を表示します。";
+  for (const link of document.querySelectorAll('a[href^="?view="]')) {
+    link.setAttribute("href",link.getAttribute("href").split("#",1)[0] + "#room=" + roomToken);
+  }
+  importInput.hidden = true;
+  document.querySelector('label[for="import-plan"]').hidden = true;
 }
+
+async function requestRoom(method, token, data) {
+  const headers = {Authorization:"Bearer " + token};
+  if (data) headers["Content-Type"] = "application/json";
+  const response = await fetch(roomEndpoint,{method,headers,body:data ? JSON.stringify(data) : undefined,
+    cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(10000)});
+  if (response.status === 404) throw new Error("room_missing");
+  if (!response.ok && !(method === "PUT" && response.status === 409)) throw new Error("room_unavailable");
+  const state = await response.json();
+  if (!Number.isSafeInteger(state.revision) || !state.snapshot) throw new Error("room_unavailable");
+  return {state,conflict:response.status === 409};
+}
+
+function adoptRoom(state) {
+  if (state.revision <= roomRevision) return;
+  const updatedRestaurants = state.snapshot.restaurants.map(readRestaurant).filter(Boolean);
+  const catalogChanged = JSON.stringify(restaurants) !== JSON.stringify(updatedRestaurants);
+  setRestaurants(updatedRestaurants);
+  const ids = new Set(places.map(place => place.id));
+  plan = state.snapshot.days.map(day => day.filter(id => ids.has(id)));
+  roomRevision = state.revision;
+  renderDays();
+  if (catalogChanged && view === "food") renderPlaces(document.querySelector(".filter.active").dataset.area);
+}
+
+function shareState(draft) {
+  return {days:draft.days,restaurants:draft.restaurants.map(({url,name,area,genre}) => ({url,name,area,genre}))};
+}
+function workingCopy() {
+  return {days:plan.map(day=>[...day]),restaurants:[...restaurants]};
+}
+
+function changeSchedule(change,{requireStorage = false} = {}) {
+  if (!roomToken) {
+    const draft = workingCopy();
+    if (!change(draft)) return false;
+    if (requireStorage) {
+      try { storePlan(draft.days,draft.restaurants); storageAvailable = true; } catch { return false; }
+    }
+    plan = draft.days;
+    setRestaurants(draft.restaurants);
+    if (!requireStorage) save();
+    renderDays();
+    return true;
+  }
+  if (!roomRevision) { roomStatus.textContent = "共有予定を読み込んでから操作してください。"; refreshRoom(); return false; }
+  const token = roomToken;
+  pendingEdits++;
+  const write = editQueue.then(async () => {
+    roomStatus.textContent = "変更を共有中…";
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const draft = workingCopy();
+        if (!change(draft)) { roomStatus.textContent = "共同編集に接続中"; return false; }
+        const result = await requestRoom("PUT",token,{revision:roomRevision,snapshot:shareState(draft)});
+        adoptRoom(result.state);
+        if (!result.conflict) { roomStatus.textContent = "変更を共有しました。"; return true; }
+      }
+      roomStatus.textContent = "相手の編集が続いています。最新の予定からもう一度操作してください。";
+    } catch { roomStatus.textContent = "変更を共有できませんでした。接続を確認してからもう一度操作してください。"; }
+    return false;
+  }).finally(() => { pendingEdits--; });
+  editQueue = write;
+  return write;
+}
+
+async function refreshRoom() {
+  if (!roomToken || readingRoom || pendingEdits || document.hidden) return;
+  readingRoom = true;
+  try {
+    const earlier = roomRevision;
+    adoptRoom((await requestRoom("GET",roomToken)).state);
+    if (!earlier) roomStatus.textContent = "共同編集に接続しました。";
+    else if (earlier < roomRevision && !pendingEdits) roomStatus.textContent = "相手の変更を反映しました。";
+    else if (roomStatus.dataset.offline && !pendingEdits) roomStatus.textContent = "共同編集に再接続しました。";
+    delete roomStatus.dataset.offline;
+  } catch (error) {
+    if (!pendingEdits) roomStatus.textContent = error.message === "room_missing" ? "共有予定が見つかりません。招待リンクを確認してください。" : "共有先に接続できません。接続が戻ると再読み込みします。";
+    roomStatus.dataset.offline = "true";
+  } finally { readingRoom = false; }
+}
+
+function connectRoom() {
+  showRoomControls();
+  refreshRoom();
+  if (roomTimer !== null) return;
+  roomTimer = setInterval(refreshRoom, 4000);
+  window.addEventListener("focus", refreshRoom);
+  document.addEventListener("visibilitychange", refreshRoom);
+}
+
+startRoom.addEventListener("click", async () => {
+  startRoom.disabled = true;
+  roomStatus.textContent = "共同編集を準備中…";
+  try {
+    const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+      .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    const draft = workingCopy();
+    const used = new Set(draft.days.flat());
+    draft.restaurants = draft.restaurants.filter(place => used.has(place.id));
+    const {state} = await requestRoom("POST",token,{snapshot:shareState(draft)});
+    roomToken = token;
+    history.replaceState(null,"","#room=" + token);
+    adoptRoom(state);
+    connectRoom();
+    roomStatus.textContent = "共同編集を始めました。招待リンクを相手に送ってください。";
+  } catch { roomStatus.textContent = "共同編集を始められませんでした。接続を確認してから再試行してください。"; }
+  finally { startRoom.disabled = false; }
+});
+
+const roomUrl = document.querySelector("#room-url");
+roomUrl.addEventListener("focus", () => roomUrl.select());
+copyRoom.addEventListener("click", async () => {
+  if (!roomToken) return;
+  roomUrl.value = "https://taku686.github.io/okayama-trip-guide/?view=schedule#room=" + roomToken;
+  document.querySelector("#room-link").hidden = false;
+  try { await navigator.clipboard.writeText(roomUrl.value); roomStatus.textContent = "招待リンクをコピーしました。"; }
+  catch { roomUrl.select(); roomStatus.textContent = "招待リンクを選択しました。コピーして相手に送ってください。"; }
+});
+leaveRoom.addEventListener("click", () => {
+  if (pendingEdits) { roomStatus.textContent = "変更の共有が終わってから戻ってください。"; return; }
+  const url = new URL(location.href);
+  url.hash = "";
+  history.replaceState(null,"",url);
+  location.reload();
+});
+
+showRoomControls();
+if (roomToken) {
+  plan = [[],[],[]]; setRestaurants([]); renderDays();
+  if (view === "food") renderPlaces();
+  roomStatus.textContent = "共有予定を読み込み中…"; connectRoom();
+}
+else if (view === "schedule") { checkShareLink(); window.addEventListener("hashchange",checkShareLink); }
 </script></body>
 </html>
